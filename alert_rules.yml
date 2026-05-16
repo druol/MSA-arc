@@ -1,0 +1,20 @@
+groups:
+  - name: balance-service-alerts
+    rules:
+      - alert: HighBalanceErrors
+        expr: increase(balance_errors_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Balance Service has errors"
+          description: "Balance Service encountered {{ $value }} errors in the last 5 minutes."
+
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.job }} is down"
+          description: "The endpoint {{ $labels.instance }} has been down for more than 1 minute."

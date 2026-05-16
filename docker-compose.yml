@@ -1,0 +1,79 @@
+services:
+  eventstoredb:
+    image: eventstore/eventstore:24.10.1
+    container_name: eventstoredb-msa
+    environment:
+      - EVENTSTORE_CLUSTER_SIZE=1
+      - EVENTSTORE_RUN_PROJECTIONS=All
+      - EVENTSTORE_START_STANDARD_PROJECTIONS=true
+      - EVENTSTORE_INSECURE=true
+      - EVENTSTORE_ENABLE_ATOM_PUB_OVER_HTTP=true
+    ports:
+      - "2113:2113"
+      - "1113:1113"
+    volumes:
+      - eventstore-data:/var/lib/eventstore
+    networks:
+      - shared-net
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:13.3
+    container_name: balance-read-db-msa
+    environment:
+      POSTGRES_DB: balance_read_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./balance-service_/db/migrations/001_init.up.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - shared-net
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq-msa
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # Management UI
+    networks:
+      - shared-net
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.44.0
+    container_name: prometheus-msa
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./alert_rules.yml:/etc/prometheus/alert_rules.yml 
+    ports:
+      - "9090:9090"
+    networks:
+      - shared-net
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana-msa
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    ports:
+      - "3000:3000"
+    networks:
+      - shared-net
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  eventstore-data:
+
+networks:
+  shared-net:
